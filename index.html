@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#040d16" />
+
+    <!-- WeChat / Open Graph Share Metadata -->
+    <title>Merry Christmas · 璀璨3D圣诞树</title>
+    <meta
+      name="description"
+      content="点亮属于你的3D浪漫圣诞树，漫天雪花与满树礼物的冬夜祝福。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Merry Christmas · 璀璨3D圣诞树" />
+    <meta
+      property="og:description"
+      content="点击开启3D雪夜圣诞树，360°旋转赏灯、漫天飞雪与拆礼物祝福。"
+    />
+
+    <script type="module" crossorigin src="./assets/index-DB4_fOJJ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C0WNjEgW.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- Subtle loading veil -->
+      <div id="loader" class="loader">
+        <div class="loader-star">✦</div>
+        <div class="loader-text">正在点亮圣诞夜...</div>
+      </div>
+
+      <!-- Top festive header -->
+      <header id="hud-top" class="hud-top">
+        <h1 class="title">Merry Christmas</h1>
+        <p class="subtitle">雪落冬夜 · 万物可爱 · 礼物与星光皆为你而来</p>
+      </header>
+
+      <!-- Interactive hint (auto-fades after interaction) -->
+      <div id="gesture-hint" class="gesture-hint">
+        <span>👆 单指拖动 360° 旋转 · 双指缩放 · 轻触树下礼物拆祝福</span>
+      </div>
+
+      <!-- Gift wish card toast -->
+      <div id="wish-card" class="wish-card hidden" role="status" aria-live="polite">
+        <div class="wish-badge">🎁 圣诞惊喜祝福</div>
+        <p id="wish-text" class="wish-text"></p>
+        <span class="wish-close">轻触关闭</span>
+      </div>
+
+      <!-- Bottom compact floating controls -->
+      <nav id="hud-bottom" class="hud-bottom" aria-label="场景控制">
+        <button id="btn-music" class="pill-btn" type="button" aria-label="切换圣诞音乐">
+          <span class="icon">🎵</span>
+          <span class="label">八音盒</span>
+        </button>
+        <button id="btn-mode" class="pill-btn active" type="button" aria-label="切换灯光氛围">
+          <span class="icon">✨</span>
+          <span class="label" id="mode-label">暖金流光</span>
+        </button>
+        <button id="btn-snow" class="pill-btn active" type="button" aria-label="切换雪花强度">
+          <span class="icon">❄️</span>
+          <span class="label" id="snow-label">漫天飘雪</span>
+        </button>
+        <button id="btn-hide" class="pill-btn icon-only" type="button" aria-label="纯净赏树模式" title="隐藏文字">
+          <span class="icon">👁️</span>
+        </button>
+      </nav>
+    </div>
+
+  </body>
+</html>
