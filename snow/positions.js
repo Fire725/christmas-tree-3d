@@ -8,42 +8,29 @@ function shuffle(items){
   return items
 }
 
-// Three independent groups each contribute one of the top three photos.
-// Distinct strides break up each trio on the next turn. Since 11 is prime,
-// each group visits all 11 offsets before a new draw.
+// Advance the three top slots through a shuffled deck. Over 34 draws
+// everyone visits the top three times, with no repeats on adjacent draws.
 export function positionLottery(){
-  const allocations=[
-    [1,2,1,2,3,2],
-    [1,1,2,2,2,3],
-    [1,1,2,2,2,3]
-  ]
-  const ids=Array.from({length:33},(_,i)=>i)
-  let groups,steps,previous,round=0
+  const tiers=[3,4,5,6,7,9]
+  const count=tiers.reduce((a,b)=>a+b,0)
+  let deck,previous,round=0
   return function draw(){
     if(round===0){
-      steps=shuffle([3,4,5,6,7,8])
       do{
-        const deck=shuffle(ids.slice())
-        groups=allocations.map(()=>deck.splice(0,11))
-      }while(previous && groups.some(group=>previous.slice(0,3).includes(group[0])))
+        deck=shuffle(Array.from({length:count},(_,i)=>i))
+      }while(previous && deck.slice(0,3).some(id=>previous.slice(0,3).includes(id)))
     }
-    const tiers=allocations[0].map(()=>[])
-    groups.forEach((group,i)=>{
-      let offset=round*steps[i]
-      allocations[i].forEach((size,tier)=>{
-        for(let j=0;j<size;j++)tiers[tier].push(group[offset++%11])
-      })
-    })
     const result=[]
-    for(const tier of tiers){
-      // At a cycle boundary the new deck may overlap the previous tier.
+    for(const size of tiers){
+      const tier=deck.slice(result.length,result.length+size)
       do{
         shuffle(tier)
       }while(previous && tier.some((id,i)=>id===previous[result.length+i]))
       result.push(...tier)
     }
+    deck.push(...deck.splice(0,3))
     previous=result
-    round=(round+1)%11
+    round=(round+1)%count
     return result
   }
 }

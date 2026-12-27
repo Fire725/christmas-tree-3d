@@ -58,7 +58,7 @@ export function makeSurprise(renderer){
     renderer.render(stage,camera)
     renderer.autoClear=true
   }
-  const modal=$('special'),audio=$('soundtrack'),music=$('boxTrack')
+  const modal=$('special'),audio=$('soundtrack'),music=$('musicTrack')
   const button=$('soundButton'),status=$('specialStatus')
   const progress=$('progress').firstElementChild
   let resumeMusic=false
@@ -73,12 +73,15 @@ export function makeSurprise(renderer){
     })
   }
   function open(){
+    if(!modal.hidden)return
     resumeMusic=!music.paused
     music.pause()
     modal.hidden=false
     $('controls').parentElement.hidden=true
-    $('extras').hidden=true
+    $('extras').hidden=$('actions').hidden=true
     audio.currentTime=0
+    $('time').textContent='0:00'
+    progress.style.transform='scaleX(0)'
     play()
     $('specialExit').focus()
   }
@@ -86,8 +89,9 @@ export function makeSurprise(renderer){
     modal.hidden=true
     audio.pause()
     $('controls').parentElement.hidden=false
-    $('extras').hidden=false
-    if(resumeMusic)music.play().catch(()=>{})
+    $('extras').hidden=$('actions').hidden=false
+    if(resumeMusic)$('music').click()
+    resumeMusic=false
   }
   button.onclick=()=>audio.paused?play():audio.pause()
   audio.onplay=()=>{button.textContent='暂停'}

@@ -31,8 +31,8 @@ export function heavens(scene,camera,halo){
   const sky=new T.Group()
   scene.add(sky)
   const p=[],seed=[]
-  for(let i=0;i<8200;i++){
-    const a=Math.random()*Math.PI*2,y=.065+Math.random()*.57
+  for(let i=0;i<23500;i++){
+    const a=Math.random()*Math.PI*2,y=.009+Math.random()*.72
     const r=Math.sqrt(1-y*y)
     p.push(53*r*Math.sin(a),53*y,53*r*Math.cos(a))
     seed.push(Math.random())
@@ -47,9 +47,9 @@ export function heavens(scene,camera,halo){
       uniform float time, size;
       varying float light;
       void main(){
-        light=(.74+.26*sin(seed*550.+time*(1.+seed*2.)))*smoothstep(3.4,7.,position.y);
+        light=(.74+.26*sin(seed*550.+time*(1.+seed*2.)))*smoothstep(.8,4.,position.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=size*(1.35+pow(seed,6.)*9.);
+        gl_PointSize=size*(1.55+pow(seed,9.)*10.5);
       }`,
     fragmentShader:`uniform float alpha;
       varying float light;
@@ -57,13 +57,13 @@ export function heavens(scene,camera,halo){
         vec2 p=abs(gl_PointCoord-.5)*2.;
         float glow=pow(max(0.,1.-length(p)),4.);
         float ray=max(0.,1.-25.*min(p.x,p.y))*(1.-max(p.x,p.y));
-        gl_FragColor=vec4(.85,.96,1.,(glow+ray*.6)*alpha*light);
+        gl_FragColor=vec4(.82,.93,1.,(glow*1.26+ray*.62)*alpha*light);
       }`
   })
   sky.add(new T.Points(field,starMat))
   const disc=new T.Sprite(new T.SpriteMaterial({map:lunarMap(),fog:false,depthWrite:false}))
   const mist=new T.Sprite(new T.SpriteMaterial({map:halo,color:0x8acfff,blending:T.AdditiveBlending,fog:false,depthWrite:false}))
-  disc.scale.setScalar(2.6)
+  disc.scale.setScalar(2.31)
   disc.renderOrder=2
   disc.material.color.setHex(0xeef6ff)
   mist.scale.setScalar(14)

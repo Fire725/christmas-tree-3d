@@ -1,9 +1,11 @@
 import * as T from './three.module.js'
 import {GLTFLoader} from './GLTFLoader.js'
-import {hangCards} from './album.js?v=6'
-import {makeSurprise} from './surprise.js?v=6'
-import {village,height} from './village.js?v=3'
-import {heavens} from './heavens.js'
+import {hangCards} from './album.js?v=7'
+import {makeSurprise} from './surprise.js?v=7'
+import {aurora} from './aurora.js?v=7'
+import {stardust} from './stardust.js?v=7'
+import {gestures} from './gestures.js?v=7'
+import {heavens} from './heavens.js?v=7'
 import {flight} from './sleigh.js'
 
 const $ = id => document.getElementById(id)
@@ -13,18 +15,10 @@ const camera = new T.PerspectiveCamera(43,1,.08,95)
 const renderer = new T.WebGLRenderer({antialias:true, powerPreference:'high-performance'})
 const canvas = renderer.domElement
 document.body.prepend(canvas)
-renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFShadowMap
-renderer.shadowMap.autoUpdate=false
-renderer.shadowMap.needsUpdate=true
 scene.fog=new T.FogExp2(0x244468,.017)
 const ambient=new T.HemisphereLight(0xe5faff,0x8d674a,1.5)
 const key=new T.DirectionalLight(0xffe1aa,2.4)
 key.position.set(-4,9,5)
-key.castShadow=true
-Object.assign(key.shadow.camera,{left:-4,right:4,bottom:-4,top:7,near:.1,far:22})
-key.shadow.normalBias=.018
-key.shadow.mapSize.set(1024,1024)
 const rim=new T.DirectionalLight(0x84caff,3.5)
 rim.position.set(3,4,-4)
 scene.add(key,ambient,rim)
@@ -41,46 +35,8 @@ texture.repeat.x=2
 texture.mapping=T.EquirectangularReflectionMapping
 scene.environment=texture
 scene.environmentIntensity=.64
-const sky=new T.Mesh(new T.SphereGeometry(65,80,48),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,
-  uniforms:{panorama:{value:texture},day:{value:0},storm:{value:0}},
-  vertexShader:`varying vec3 dir;
-    void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 dir;
-    uniform sampler2D panorama;
-    uniform float day,storm;
-    void main(){
-      vec3 d=normalize(dir);
-      vec2 uv=vec2(atan(d.x,-d.z)/3.141593+.60,clamp(.255+d.y*1.65,.01,.999));
-      vec3 mountain=texture2D(panorama,uv).rgb;
-      float sky=smoothstep(.27,.6,uv.y);
-      vec3 night=mix(mountain*vec3(.056,.106,.154),vec3(.002,.008,.033)+mountain*.027,sky);
-      vec3 noon=mix(mountain*1.3,vec3(.15,.51,.96)+mountain*.52,sky);
-      vec3 col=mix(night,noon,day);
-      col=mix(col,vec3(.11,.17,.26)*(.28+day),storm*.55);
-      gl_FragColor=vec4(col,1.);
-      #include <colorspace_fragment>
-    }`
-}))
-scene.add(sky)
-const groundGeo=new T.PlaneGeometry(76,76,220,220)
-groundGeo.rotateX(-Math.PI/2)
-const heights=groundGeo.attributes.position
-const tones=new Float32Array(heights.count*3)
-const centered=v=>v*Math.pow(Math.abs(v)/38,.82)
-for(let i=0;i<heights.count;i++){
-  const x=centered(heights.getX(i)),z=centered(heights.getZ(i))
-  heights.setXYZ(i,x,height(x,z),z)
-  const r=Math.hypot(x,z)
-  const shade=(.24+.76*T.MathUtils.smoothstep(r,.95,2.8))*T.MathUtils.clamp(.91+.69*height(x,z),.54,1.24)
-  const warmth=Math.exp(-Math.pow((r-1.88)/.59,2))*(.46+.36*Math.cos(Math.atan2(x,z)*7))
-  tones.set([shade+warmth*3.2,shade+warmth*.86,shade],3*i)
-}
-groundGeo.setAttribute('color',new T.BufferAttribute(tones,3))
-groundGeo.computeVertexNormals()
-const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({color:0x9fbddd,roughness:.9,vertexColors:true}))
-ground.receiveShadow=true
-scene.add(ground)
+const sky=aurora(scene,texture)
+const updateParticles=stardust(scene)
 function haloTexture(shadow=false){
   const c=document.createElement('canvas')
   c.width=c.height=128
@@ -94,15 +50,14 @@ function haloTexture(shadow=false){
   return new T.CanvasTexture(c)
 }
 const halo=haloTexture()
-const updateVillage=village(scene,halo,ground)
 const updateSky=heavens(scene,camera,halo)
 const updateFlight=flight(scene,camera,halo)
 
-const {scene:tree}=await new GLTFLoader().loadAsync('fir.glb?v=3')
+const {scene:tree}=await new GLTFLoader().loadAsync('ornaments.glb')
 const surpriseBox=tree.children.filter(o=>o.name.startsWith('Parcel')).sort((a,b)=>b.position.y-a.position.y)[0]
-surpriseBox.position.set(-.16,5.16,.61)
+surpriseBox.position.set(-.2,5.04,.62)
 surpriseBox.rotation.y=-.32
-surpriseBox.scale.setScalar(.335)
+surpriseBox.scale.setScalar(.249)
 surpriseBox.traverse(o=>{
   if(o.isMesh && /^(Wrap|Cap)/.test(o.name)){
     o.material=o.material.clone()
@@ -114,12 +69,16 @@ surpriseBox.traverse(o=>{
 tree.updateMatrixWorld(true)
 const surprise=makeSurprise(renderer)
 const album=hangCards(tree,scene,camera)
-const parcels=[],batches=new Map(),lights=[]
+const parcels=[],batches=new Map(),giftGroups=[]
 let crown
 tree.traverse(o=>{
   if(o.name.startsWith('Parcel'))parcels.push(o)
-  if(o.name.startsWith('Crown'))crown=o
-  if(o.name.startsWith('Bulb'))lights.push(o.position.clone())
+  if(o.name.startsWith('Crown')){
+    crown=o
+    o.material.color.setHex(0xd8edff)
+    o.material.emissive.setHex(0xb2ddff)
+    o.material.metalness=.23
+  }
   if(!o.isMesh||o.name.startsWith('Portrait'))return
   const mat=o.material
   if(mat.name.startsWith('Fir')||o.name.startsWith('Bow'))mat.side=T.DoubleSide
@@ -130,16 +89,9 @@ tree.traverse(o=>{
 for(const objects of batches.values()){
   const {geometry,material}=objects[0]
   const group=new T.InstancedMesh(geometry,material,objects.length)
-  if(objects[0].name.startsWith('Bulb'))group.material=new T.MeshBasicMaterial({fog:false})
-  const isCard=objects[0].parent.name.startsWith('Card')
-  if(isCard)group.frustumCulled=false
-  group.castShadow=!isCard && material.name!=='Starlight'
-  group.receiveShadow=true
+  group.frustumCulled=false
+  if(!objects[0].parent.name.startsWith('Card') && !objects[0].name.startsWith('Crown'))giftGroups.push(group)
   objects.forEach((o,i)=>{
-    if(o.name.startsWith('Bulb')){
-      const tint=[0xff2345,0x15dfcd,0x758bff,0xff60ab][Math.floor(i/3)%4]
-      group.setColorAt(i,new T.Color(i%3===0?tint:0xffedb0))
-    }
     group.setMatrixAt(i,o.matrixWorld)
     o.userData.refresh=()=>{
       group.setMatrixAt(i,o.matrixWorld)
@@ -148,15 +100,7 @@ for(const objects of batches.values()){
   })
   scene.add(group)
 }
-const bulbs=new T.BufferGeometry().setFromPoints(lights)
-const lightColors=new Float32Array(lights.length*3)
-bulbs.setAttribute('color',new T.BufferAttribute(lightColors,3))
-const twinkle=new T.Points(bulbs,new T.PointsMaterial({
-  map:halo,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,size:.79
-}))
-scene.add(twinkle)
-const strands=[0xff365e,0x29ffc5,0x60a4ff,0xff56be].map(c=>new T.Color(c))
-const aureole=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffac36,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+const aureole=new T.Sprite(new T.SpriteMaterial({map:halo,color:0x79c9ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
 scene.add(aureole)
 const gleam=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -177,7 +121,7 @@ const gleam=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
       float crossLight=pow(abs(cos(2.*a)),64.)*max(0.,1.-r);
       float rays=pow(abs(sin(5.*a)),32.)*max(0.,1.-r*1.55);
       float core=pow(max(0.,1.-r*2.6),3.);
-      gl_FragColor=vec4(1.,.86,.49,core+(.38+.62*pulse)*(crossLight+rays));
+      gl_FragColor=vec4(.76,.9,1.,core+(.38+.62*pulse)*(crossLight+rays));
     }`
 }))
 scene.add(gleam)
@@ -205,15 +149,19 @@ $('day').onclick=()=>{
   menu(false)
 }
 const sunIcon=$('day').querySelector('svg').innerHTML
-const song=$('boxTrack')
+const song=$('musicTrack')
 song.volume=.65
 $('music').onclick=async()=>{
   menu(false)
+  if(surprise.active)return
   if(!song.paused)return song.pause()
-  try{await song.play()}catch{message('请再点一下八音盒播放')}
+  try{await song.play()}catch(error){if(error.name!=='AbortError')message('请再点一次播放音乐')}
 }
-song.onplaying=()=> $('music').setAttribute('aria-pressed','true')
-song.onpause=()=> $('music').setAttribute('aria-pressed','false')
+function musicState(){
+  $('music').setAttribute('aria-pressed',String(!song.paused))
+  $('music').querySelector('span').textContent=song.paused?'播放音乐':'暂停音乐'
+}
+song.onplay=song.onpause=musicState
 const weatherCount=5400
 const drops=new Float32Array(weatherCount*3)
 for(let i=0;i<weatherCount;i++){
@@ -234,8 +182,8 @@ function weather(next){
   mode=next
   rain.visible=mode==='下雨'
   flakes.visible=mode==='飘雪'||mode==='大雪'
-  precipitation.setDrawRange(0,mode==='大雪'?weatherCount:1600)
-  flakes.material.size=mode==='大雪'?.096:.061
+  precipitation.setDrawRange(0,mode==='大雪'?weatherCount:790)
+  flakes.material.size=mode==='大雪'?.083:.044
   sky.material.uniforms.storm.value=mode==='大雪'||rain.visible?1:0
   modeButton.querySelector('span').textContent=mode
   for(const b of modes.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
@@ -386,11 +334,7 @@ function orbit(){
   camera.lookAt(target)
   camera.updateMatrixWorld()
   sky.position.copy(camera.position)
-  crown.rotation.y=angle
-  crown.updateMatrixWorld(true)
-  crown.userData.refresh()
-  aureole.position.copy(crown.position).addScaledVector(camera.position.clone().sub(crown.position).normalize(),.21)
-  gleam.position.copy(aureole.position)
+
 }
 window.addEventListener('resize',resize)
 resize()
@@ -404,10 +348,48 @@ $('home').onclick=()=>{
 }
 const touches=new Map()
 let moved=false,pinching=false,startX,startY
-let treeTime=0,solo=null
+let treeTime=0,solo=null,growth=0,spread=0,expanded=false
+let flightStart=0,changeTime=0,fromSpread=0
+function finishOpening(){growth=1;flightStart=-10}
+function changeShape(next){
+  finishOpening()
+  if(!viewer.hidden)album.close()
+  resetGift()
+  menu(false)
+  if(expanded===next)return
+  fromSpread=spread
+  changeTime=treeTime
+  expanded=next
+  $('scatter').setAttribute('aria-pressed',String(next))
+  $('scatter').querySelector('span').textContent=next?'聚合':'散开'
+  $('shuffle').disabled=next || album.moving
+  hint.style.opacity=0
+}
+$('scatter').onclick=()=>changeShape(!expanded)
+function restart(){
+  changeShape(false)
+  spread=fromSpread=0
+  flightStart=treeTime
+  growth=0
+  $('home').click()
+}
+function react(pose,point){
+  if(solo!==null || !picker.hidden || surprise.active || !preview.hidden)return
+  if(pose==='pinch' && viewer.hidden){
+    finishOpening()
+    album.turn(angle,treeTime,canvas.height,spread,growth)
+    if(album.select(point.x*innerWidth,point.y*innerHeight,true))resetGift()
+  }
+  if(pose==='open')changeShape(true)
+  if(pose==='fist')changeShape(false)
+}
+const hands=gestures(react,()=>{menu(false);finishOpening()},album.aim)
+
 const picker=$('picker'),shoot=$('shoot'),preview=$('preview')
 function pick(){
   menu(false)
+  hands.stop()
+  finishOpening()
   picker.hidden=false
   $('cancel').focus()
 }
@@ -415,18 +397,24 @@ $('options').onclick=$('reselect').onclick=pick
 $('cancel').onclick=()=>picker.hidden=true
 picker.onclick=e=>{if(e.target===picker)picker.hidden=true}
 function portrait(id){
-  if(solo===null)$('home').click()
+  if(solo===null){
+    $('home').click()
+    changeShape(false)
+    spread=fromSpread=0
+  }
   solo=id
   album.setSolo(id)
+  orbit()
+  album.turn(angle,treeTime,canvas.height,0,1)
   picker.hidden=true
   hint.style.opacity=0
-  $('controls').parentElement.hidden=$('extras').hidden=id!==null
+  $('controls').parentElement.hidden=$('extras').hidden=$('actions').hidden=id!==null
   shoot.hidden=id===null
   Array.from($('grid').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
 }
 for(let i=0;i<album.count;i++){
   const b=document.createElement('button')
-  b.style.backgroundPosition=(i%6)*20+'% '+Math.floor(i/6)*20+'%'
+  album.setImage(b,i)
   b.setAttribute('aria-label','头像 '+(i+1))
   b.onclick=()=>portrait(i)
   $('grid').append(b)
@@ -437,9 +425,8 @@ $('snap').onclick=()=>{
   const ratio=renderer.getPixelRatio()
   try{
     renderer.setPixelRatio(Math.min(2160/Math.max(innerWidth,innerHeight),Math.sqrt(2600000/(innerWidth*innerHeight))))
-    orbit()
-    album.turn(angle,treeTime,canvas.height)
-    renderer.render(scene,camera)
+    // Recompute point sizes at the export resolution as well as the camera.
+    draw(then*1000)
     $('picture').src=$('save').href=canvas.toDataURL('image/png')
     preview.hidden=false
   }finally{
@@ -455,6 +442,8 @@ window.addEventListener('keydown',e=>{
 })
 function changePositions(){
   menu(false)
+  if(expanded || spread>0)return
+  finishOpening()
   album.shuffle(treeTime)
   hint.style.opacity=0
   $('shuffle').animate([{transform:'scale(.94)'},{transform:'scale(1.05)'},{transform:'none'}],{duration:330})
@@ -501,8 +490,14 @@ canvas.onpointerup=e=>{
     shoot.hidden=!shoot.hidden
     return
   }
+  if(growth<.98){finishOpening();return}
+  const top=crown.position.clone().project(camera)
+  if(spread<.05 && Math.hypot((top.x+1)*innerWidth/2-e.clientX,(1-top.y)*innerHeight/2-e.clientY)<27){
+    restart()
+    return
+  }
   const candidates=[]
-  for(const root of parcels){
+  for(const root of spread<.1?parcels:[]){
     const pos=root.position.clone()
     pos.y+=root.scale.x*.56
     if(elevation<.52 && pos.x*camera.position.x+pos.z*camera.position.z<-.3)continue
@@ -515,6 +510,7 @@ canvas.onpointerup=e=>{
   const hit=candidates.sort((a,b)=>a.score-b.score)[0]
   if(hit?.root===surpriseBox){
     resetGift()
+    hands.stop()
     surprise.open()
   }else if(album.select(e.clientX,e.clientY)){
     resetGift()
@@ -528,7 +524,7 @@ const nightFog=new T.Color(0x193758),dayFog=new T.Color(0xb4d6ef)
 function draw(ms){
   const t=ms/1000
   const elapsed=Math.max(0,t-then)
-  const dt=Math.min(.06,elapsed)
+  const dt=Math.min(.08,elapsed)
   then=t
   if(!viewer.hidden || !preview.hidden || document.hidden){
     treeVisible=false
@@ -537,12 +533,16 @@ function draw(ms){
   if(treeVisible)treeTime+=elapsed
   treeVisible=true
   orbit()
-  album.turn(angle,treeTime,canvas.height)
-  $('shuffle').disabled=album.moving
+  growth=clamp((treeTime-flightStart)/5.7,0,1)
+  const f=clamp((treeTime-changeTime)/(expanded?1.44:1.72),0,1)
+  const eased=expanded?1-(1-f)**3:f*f*(3-2*f)
+  spread=T.MathUtils.lerp(fromSpread,expanded?1:0,eased)
+  album.turn(angle,treeTime,canvas.height,spread,growth)
+  $('shuffle').disabled=album.moving || spread>.001 || expanded
   animateGift(t)
   fall(dt,t)
-  daylight=clamp(daylight+dt*(day?1.5:-1.5),0,1)
-  updateVillage(t,daylight)
+  daylight=clamp(daylight+Math.min(.25,elapsed)*(day?1.5:-1.5),0,1)
+  sky.material.uniforms.time.value=t
   updateSky(t,daylight,sky.material.uniforms.storm.value)
   updateFlight(t,angle)
   sky.material.uniforms.day.value=daylight
@@ -551,19 +551,22 @@ function draw(ms){
   ambient.intensity=.85+daylight*1.5
   key.intensity=(1.12+daylight*2.3)*(1-.48*sky.material.uniforms.storm.value)
   rim.intensity=2.5-daylight
-  ground.material.color.setRGB(.095+daylight*.25,.184+daylight*.24,.34+daylight*.21)
-  aureole.scale.setScalar(2.45+.24*Math.sin(t*2))
-  aureole.material.opacity=.92-.4*daylight
+  updateParticles(treeTime,growth,spread,canvas.height,daylight,camera.aspect,crown.position)
+  const rocket=T.MathUtils.smoothstep(growth,.90,1)
+  const shine=Math.sin(Math.PI*spread)
+  crown.quaternion.copy(camera.quaternion)
+  crown.rotateZ((1-rocket)*t*1.25)
+  crown.scale.setScalar((.46+.22*rocket)*Math.max(.0001,1-spread))
+  crown.updateMatrixWorld(true)
+  crown.userData.refresh()
+  aureole.position.copy(crown.position).addScaledVector(camera.position.clone().sub(crown.position).normalize(),.17)
+  gleam.position.copy(aureole.position)
+  aureole.scale.setScalar(2.36+.25*Math.sin(t*2)+shine*3.8)
+  aureole.material.opacity=.96-.42*daylight-.31*spread
   gleam.material.uniforms.time.value=t
-  crown.material.emissiveIntensity=.57+.24*Math.sin(t*2.9)
-  for(let i=0;i<lights.length;i++){
-    const bright=(1.4+Math.sin(i*17+t*(2+i%3*.45))*.65)*(1-.51*daylight)
-    const color=i%3===0?strands[Math.floor(i/3)%strands.length]:null
-    lightColors[3*i]=bright*(color?.r??1)
-    lightColors[3*i+1]=bright*(color?.g??.39)
-    lightColors[3*i+2]=bright*(color?.b??.075)
-  }
-  bulbs.attributes.color.needsUpdate=true
+  gleam.scale.setScalar(.69+.46*rocket+.7*shine-.48*spread)
+  crown.material.emissiveIntensity=.55+.15*Math.sin(t*2.9)
+  for(const g of giftGroups)g.visible=growth>.94 && spread<.22
   renderer.render(scene,camera)
   if(surprise.active)surprise.draw()
 }
@@ -571,5 +574,5 @@ draw(performance.now())
 renderer.setAnimationLoop(draw)
 $('cover').style.opacity=0
 setTimeout(()=>$('cover')?.remove(),500)
-message('滑动旋转 · 点头像看祝福')
+message('点树顶星星重播 · 点「散开」环绕')
 
