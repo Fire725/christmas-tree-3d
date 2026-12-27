@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {GLTFLoader} from './GLTFLoader.js'
-import {hangCards} from './album.js?v=3'
+import {hangCards} from './album.js?v=5'
+import {makeSurprise} from './surprise.js'
 import {village,height} from './village.js?v=3'
 import {heavens} from './heavens.js'
 import {flight} from './sleigh.js'
@@ -99,7 +100,8 @@ const updateFlight=flight(scene,camera,halo)
 
 const {scene:tree}=await new GLTFLoader().loadAsync('fir.glb?v=3')
 tree.updateMatrixWorld(true)
-const album=hangCards(tree,scene,camera)
+const surprise=makeSurprise(renderer,texture)
+const album=hangCards(tree,scene,camera,surprise)
 const parcels=[],batches=new Map(),lights=[]
 let crown
 tree.traverse(o=>{
@@ -117,8 +119,9 @@ for(const objects of batches.values()){
   const {geometry,material}=objects[0]
   const group=new T.InstancedMesh(geometry,material,objects.length)
   if(objects[0].name.startsWith('Bulb'))group.material=new T.MeshBasicMaterial({fog:false})
-  if(objects[0].parent.name.startsWith('Card'))group.frustumCulled=false
-  group.castShadow=material.name!=='Starlight'
+  const isCard=objects[0].parent.name.startsWith('Card')
+  if(isCard)group.frustumCulled=false
+  group.castShadow=!isCard && material.name!=='Starlight'
   group.receiveShadow=true
   objects.forEach((o,i)=>{
     if(o.name.startsWith('Bulb')){
@@ -169,6 +172,7 @@ scene.add(gleam)
 const modeButton=$('weather'), modes=$('weatherList')
 let mode='飘雪',day=false,daylight=0
 function menu(open){
+  if(open)options(false)
   modes.hidden=!open
   modeButton.setAttribute('aria-expanded',String(open))
   $('hint').style.visibility=open?'hidden':'visible'
@@ -190,7 +194,7 @@ $('day').onclick=()=>{
   menu(false)
 }
 const sunIcon=$('day').querySelector('svg').innerHTML
-const song=document.querySelector('audio')
+const song=$('boxTrack')
 song.volume=.65
 $('music').onclick=async()=>{
   menu(false)
@@ -388,10 +392,33 @@ $('home').onclick=()=>{
   menu(false)
 }
 const touches=new Map()
-let moved=false,rotated=false,pinching=false,startX,startY
+let moved=false,pinching=false,startX,startY
+let autoChange=true,treeTime=0
+function options(open){
+  $('panel').hidden=!open
+  $('options').setAttribute('aria-expanded',String(open))
+}
+$('options').onclick=()=>{
+  menu(false)
+  options($('panel').hidden)
+}
+$('playCard').onclick=()=>{
+  options(false)
+  resetGift()
+  surprise.open()
+}
+$('automatic').onclick=()=>{
+  autoChange=!autoChange
+  $('automatic').setAttribute('aria-checked',String(autoChange))
+  $('automatic').querySelector('span').textContent=autoChange?'开':'关'
+  album.restartClock(treeTime)
+}
+document.addEventListener('pointerdown',e=>{
+  if(!$('extras').contains(e.target))options(false)
+})
 function changePositions(){
   menu(false)
-  album.shuffle(performance.now()/1000)
+  album.shuffle(treeTime)
   hint.style.opacity=0
   $('shuffle').animate([{transform:'scale(.94)'},{transform:'scale(1.05)'},{transform:'none'}],{duration:330})
 }
@@ -402,8 +429,7 @@ function separation(){
 }
 canvas.onpointerdown=e=>{
   menu(false)
-  if(!touches.size)rotated=pinching=false
-  else pinching=true
+  pinching=touches.size>0
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
   moved=touches.size>1
@@ -422,7 +448,6 @@ canvas.onpointermove=e=>{
     zoom=clamp(zoom*separation()/dist,.77,2.65)
     focus=clamp(focus+(y-old.y)*.008,.85,5.4)
   }else if(moved&&!pinching){
-    if(x!==old.x||y!==old.y)rotated=true
     angle-=(x-old.x)*.009
     elevation=clamp(elevation+(y-old.y)*.006,0,1.39)
   }
@@ -430,14 +455,10 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{
   zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.77,2.65)
 }
-canvas.onpointercancel=e=>{
-  touches.delete(e.pointerId)
-  rotated=false
-}
+canvas.onpointercancel=e=>touches.delete(e.pointerId)
 canvas.onpointerup=e=>{
   touches.delete(e.pointerId)
   if(touches.size)return
-  if(rotated)return changePositions()
   if(moved)return
   if(album.select(e.clientX,e.clientY)){
     resetGift()
@@ -459,15 +480,24 @@ canvas.onpointerup=e=>{
   if(hit&&hit.root!==opened?.root)unwrap(hit.root)
   else resetGift()
 }
-let then=0
+let then=0,treeVisible=false
+document.addEventListener('visibilitychange',()=>{treeVisible=false})
 const nightFog=new T.Color(0x193758),dayFog=new T.Color(0xb4d6ef)
 function draw(ms){
   const t=ms/1000
-  const dt=Math.min(.06,t-then)
+  const elapsed=Math.max(0,t-then)
+  const dt=Math.min(.06,elapsed)
   then=t
-  if(!viewer.hidden)return
+  if(!viewer.hidden || surprise.active || document.hidden){
+    treeVisible=false
+    if(surprise.active && !document.hidden)surprise.draw()
+    return
+  }
+  if(treeVisible)treeTime+=elapsed
+  treeVisible=true
   orbit()
-  album.turn(angle,t,canvas.height)
+  album.turn(angle,treeTime,canvas.height,autoChange)
+  $('shuffle').disabled=album.moving
   animateGift(t)
   fall(dt,t)
   daylight=clamp(daylight+dt*(day?1.5:-1.5),0,1)
@@ -499,5 +529,5 @@ draw(performance.now())
 renderer.setAnimationLoop(draw)
 $('cover').style.opacity=0
 setTimeout(()=>$('cover')?.remove(),500)
-message('转动后自动换位 · 轻点相卡或礼盒')
+message('每 10 秒自动换位 · 点 67 听彩蛋')
 

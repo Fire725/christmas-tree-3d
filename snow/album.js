@@ -142,7 +142,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft')show(current-1)
 })
 
-export function hangCards(tree,scene,camera){
+export function hangCards(tree,scene,camera,surprise){
   const images=[]
   tree.traverse(o=>{
     if(o.name.startsWith('Portrait'))images.push(o)
@@ -153,39 +153,56 @@ export function hangCards(tree,scene,camera){
   atlas.flipY=false
   atlas.anisotropy=4
   images.sort((a,b)=>b.parent.position.y-a.parent.position.y)
-  const frames=images.map(o=>({
-    image:o,
-    root:o.parent,
+  const draw=positionLottery()
+  const slots=images.map(o=>({
     yaw:Math.atan2(o.parent.position.x,o.parent.position.z),
-    tilt:Math.sin(Number(o.name.slice(8))*3.65)*.097,
-    index:Number(o.name.slice(8)),
-    center:o.getWorldPosition(new T.Vector3()),
-    normal:new T.Vector3(0,0,1).transformDirection(o.matrixWorld),
-    geometry:o.geometry.clone().applyMatrix4(o.matrixWorld)
+    radius:Math.hypot(o.parent.position.x,o.parent.position.z),
+    height:o.parent.position.y
   }))
+  const byId=new Map(images.map(o=>[Number(o.name.slice(8)),o]))
+  const frames=draw().map((id,i)=>{
+    const image=byId.get(id)
+    return {
+      image,
+      root:image.parent,
+      slot:slots[i],
+      tilt:Math.sin(id*3.65)*.097,
+      index:id,
+      center:new T.Vector3(),
+      normal:new T.Vector3(),
+      geometry:image.geometry.clone().applyMatrix4(image.matrixWorld)
+    }
+  })
   const portraits=new T.Mesh(mergeGeometries(frames.map(f=>f.geometry)),new T.MeshBasicMaterial({map:atlas,fog:false}))
   portraits.frustumCulled=false
   scene.add(portraits)
-  const draw=positionLottery()
-  const tiles=new Map(frames.map(f=>[f.index,f.image.geometry.attributes.uv]))
-  let changedAt=-10
+  // Keep each photo attached to its own physical frame throughout the flight.
+  const travelersById=new Map(frames.map(frame=>[frame.index,frame]))
+  const secret=frames[0].root.clone(true)
+  secret.name='Card67'
+  const face=secret.children.find(o=>o.name.startsWith('Portrait'))
+  face.name='Secret67'
+  face.geometry=new T.PlaneGeometry(.422,.422).translate(0,.022,.033)
+  face.material=new T.MeshBasicMaterial({map:surprise.texture,fog:false})
+  tree.add(secret)
+  frames.push({root:secret,image:face,index:count,slot:{yaw:-.29,height:5.35,radius:.62},
+    tilt:-.06,center:new T.Vector3(),normal:new T.Vector3()})
+  let movingSince=null,nextMove=10
   function shuffle(time){
-    const ids=draw()
-    const uv=portraits.geometry.attributes.uv
-    let start=0
-    frames.forEach((frame,i)=>{
-      frame.index=ids[i]
-      const tile=tiles.get(frame.index)
-      for(let j=0;j<tile.count;j++)uv.copyAt(start++,tile,j)
+    if(movingSince!==null)return
+    draw().forEach((id,i)=>{
+      const frame=travelersById.get(id)
+      frame.destination=slots[i]
+      const arc=slots[i].yaw-frame.slot.yaw
+      frame.arc=Math.atan2(Math.sin(arc),Math.cos(arc))
     })
-    uv.needsUpdate=true
-    changedAt=time
+    movingSince=time
+    nextMove=time+10
   }
-  shuffle(-10)
   const flecks=new T.BufferGeometry()
-  const points=new T.BufferAttribute(new Float32Array(count*4*3),3)
+  const points=new T.BufferAttribute(new Float32Array(frames.length*4*3),3)
   flecks.setAttribute('position',points)
-  flecks.setAttribute('phase',new T.Float32BufferAttribute(Array.from({length:count*4},(_,i)=>i*2.4),1))
+  flecks.setAttribute('phase',new T.Float32BufferAttribute(Array.from({length:frames.length*4},(_,i)=>i*2.4),1))
   const glitter=new T.Points(flecks,new T.ShaderMaterial({
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,
     uniforms:{time:{value:0},flash:{value:0},scale:{value:1}},
@@ -210,22 +227,39 @@ export function hangCards(tree,scene,camera){
   glitter.frustumCulled=false
   scene.add(glitter)
   let lastAngle
-  function turn(angle,t,screenHeight){
-    const flash=Math.max(0,1-(t-changedAt)*1.85)
+  function turn(angle,t,screenHeight,automatic){
+    if(automatic && t>=nextMove)shuffle(t)
+    const elapsed=movingSince===null?0:t-movingSince
+    const flash=movingSince===null?0:Math.sin(Math.PI*Math.min(1,elapsed/3.6))*.36
     glitter.material.uniforms.time.value=t
     glitter.material.uniforms.flash.value=flash
     glitter.material.uniforms.scale.value=screenHeight
     portraits.material.color.setRGB(1+.68*flash,1+.43*flash,1+.19*flash)
-    if(lastAngle===angle)return
+    if(lastAngle===angle && movingSince===null)return
     lastAngle=angle
     let start=0,corner=0
     const vertices=portraits.geometry.attributes.position
     const pt=new T.Vector3()
     for(const frame of frames){
-      const {root,yaw,image}=frame
+      const {root,slot,image,destination}=frame
+      let yaw=slot.yaw,radius=slot.radius,height=slot.height,sway=0
+      if(destination){
+        const delay=(frame.index%6)*.09
+        const mix=T.MathUtils.smootherstep(elapsed-delay,0,3.15)
+        const lift=Math.sin(Math.PI*mix)
+        yaw+=frame.arc*mix
+        radius=T.MathUtils.lerp(radius,destination.radius,mix)+lift*(.22+.12*(frame.index%4))
+        height=T.MathUtils.lerp(height,destination.height,mix)+lift*(.12+.09*Math.sin(frame.index*5))
+        sway=.21*lift*Math.sin(mix*6.28+frame.index)
+        if(mix===1){
+          frame.slot=destination
+          frame.destination=null
+        }
+      }
+      root.position.set(Math.sin(yaw)*radius,height,Math.cos(yaw)*radius)
       const delta=Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))
       const face=1-T.MathUtils.smoothstep(Math.abs(delta),1.18,1.83)
-      root.rotation.set(-.06,yaw+.49*delta*face,frame.tilt,'YXZ')
+      root.rotation.set(-.06,yaw+.49*delta*face,frame.tilt+sway,'YXZ')
       root.scale.setScalar(Math.max(.0001,face))
       root.updateMatrixWorld(true)
       root.traverse(o=>o.userData.refresh?.())
@@ -238,12 +272,14 @@ export function hangCards(tree,scene,camera){
           points.setXYZ(corner++,pt.x,pt.y,pt.z)
         }
       }
+      if(root===secret)continue
       const source=image.geometry.attributes.position
       for(let i=0;i<source.count;i++){
         pt.fromBufferAttribute(source,i).applyMatrix4(image.matrixWorld)
         vertices.setXYZ(start++,pt.x,pt.y,pt.z)
       }
     }
+    if(movingSince!==null && !frames.some(frame=>frame.destination))movingSince=null
     vertices.needsUpdate=points.needsUpdate=true
   }
   function select(x,y){
@@ -264,9 +300,13 @@ export function hangCards(tree,scene,camera){
       }
     }
     if(!chosen)return false
+    if(chosen.root===secret){
+      surprise.open()
+      return true
+    }
     show(chosen.index,{x,y})
     document.getElementById('exit').focus()
     return true
   }
-  return {select,turn,shuffle}
+  return {select,turn,shuffle,restartClock(time){nextMove=time+10},get moving(){return movingSince!==null}}
 }

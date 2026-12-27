@@ -31,6 +31,23 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 #weatherList{position:absolute;bottom:65px}
 [hidden]{display:none!important}
 #hint{transition:opacity .5s;pointer-events:none}
+#shuffle:disabled{opacity:.8;cursor:default}
+#extras{position:fixed;left:15px;top:calc(env(safe-area-inset-top) + 15px);z-index:1}
+#options,#specialExit{width:42px;height:42px;border:1px solid #ffe5ae75;background:#06172bd9;padding:0}
+#panel{margin-top:8px;width:210px;padding:6px;border-radius:19px;display:block}
+#panel button{width:100%;justify-content:flex-start;gap:12px;border-radius:13px}
+#panel #playCard{height:66px}
+#mini{width:41px;height:46px;padding:2px 2px 5px;border-radius:3px;background:#fff1cf;border:1px solid #f6bf62;transform:rotate(-5deg)}
+#automatic{justify-content:space-between!important;font-size:13px}
+#automatic span{border-radius:16px;padding:4px 10px;background:#ffe2a8;color:#38210e}
+#automatic[aria-checked=false] span{background:#ffffff24;color:white}
+#special{position:fixed;inset:0;z-index:4;touch-action:none}
+#specialExit{position:absolute;top:calc(env(safe-area-inset-top) + 17px);right:17px;font-size:26px}
+#soundBar{position:absolute;bottom:calc(8% + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:5px;padding:6px 15px}
+#progress{height:4px;width:min(31vw,200px);background:#ffffff30;border-radius:5px;overflow:hidden}
+#progress b{display:block;height:100%;background:#ffde94;transform-origin:left;transform:scaleX(0)}
+#time{min-width:42px;font-variant-numeric:tabular-nums;color:#ffe7ba;font-size:13px}
+#specialStatus{position:absolute;bottom:23%;text-align:center;width:100%;font-size:14px;color:#fff7dd}
 #viewer{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse,#122f4380,#010a18ef);backdrop-filter:blur(6px);z-index:3;touch-action:none;overflow:hidden}
 #stage{width:min(69vw,56vh,435px);position:relative}
 #print{transform-style:preserve-3d;position:relative}
@@ -65,8 +82,15 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 @media(max-height:530px){nav{left:auto;right:10px;transform:none;bottom:10px}.bar{padding:2px}button{height:36px}#hint{display:none}}
 </style>
 <div id="cover"><span id="status">正在点亮圣诞树…</span></div>
+<aside id="extras">
+  <button id="options" aria-label="菜单" aria-controls="panel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div class="bar" id="panel" hidden>
+    <button id="playCard"><img id="mini" alt="67">播放彩蛋</button>
+    <button role="switch" id="automatic" aria-checked="true">每 10 秒自动换位 <span>开</span></button>
+  </div>
+</aside>
 <nav>
-<div id="hint" role="status">转动后自动换位 · 轻点相卡或礼盒</div>
+<div id="hint" role="status">每 10 秒自动换位 · 点 67 听彩蛋</div>
 <div class="bar" id="weatherList" hidden>
 <button data-mode="晴天">晴天</button><button data-mode="飘雪" aria-pressed="true">飘雪</button><button data-mode="大雪">大雪</button><button data-mode="下雨">下雨</button>
 </div>
@@ -90,10 +114,20 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
   </div>
   <div id="turn"><button id="prev" aria-label="上一张">‹</button><button id="next" aria-label="下一张">›</button></div>
 </section>
-<audio loop preload="none" src="music.mp3"></audio>
+<audio id="boxTrack" loop preload="none" src="music.mp3"></audio>
+<section id="special" role="dialog" aria-modal="true" aria-label="67 音乐彩蛋" hidden>
+  <button id="specialExit" aria-label="关闭彩蛋">×</button>
+  <div id="specialStatus" role="status"></div>
+  <div id="soundBar" class="bar">
+    <button id="soundButton">暂停</button>
+    <div id="progress"><b></b></div>
+    <span id="time">0:00</span>
+  </div>
+  <audio id="soundtrack" preload="metadata" src="six-seven.m4a"></audio>
+</section>
 <script>
 window.setTimeout(()=>{if(document.getElementById('cover'))document.getElementById('status').textContent='加载较慢，轻点重试或用浏览器打开'},18000)
 document.getElementById('status').onclick=()=>location.reload()
 </script>
-<script type="module" src="scene.js?v=4"></script>
+<script type="module" src="scene.js?v=5"></script>
 </html>
