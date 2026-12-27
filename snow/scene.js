@@ -337,6 +337,9 @@ function animateGift(t){
   const outward=root.position.clone().setY(0).normalize()
   toy.position.copy(root.position).addScaledVector(outward,bounce*(small?.37:.24))
   toy.position.y+=size*.68+bounce*(size*.48+.11)+.036*Math.sin(elapsed*4)
+  // Bring the toy past the outermost hanging cards, even for boxes near the trunk.
+  const towardViewer=camera.position.clone().sub(toy.position).normalize()
+  toy.position.addScaledVector(towardViewer,bounce*(small?.42:1.04))
   toy.scale.setScalar(Math.max(.001,bounce)*(small?.42:.57))
   toy.visible=pop>0
   toy.quaternion.copy(camera.quaternion)
