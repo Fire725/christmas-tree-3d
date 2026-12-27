@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {GLTFLoader} from './GLTFLoader.js'
-import {hangCards} from './album.js?v=5'
-import {makeSurprise} from './surprise.js'
+import {hangCards} from './album.js?v=6'
+import {makeSurprise} from './surprise.js?v=6'
 import {village,height} from './village.js?v=3'
 import {heavens} from './heavens.js'
 import {flight} from './sleigh.js'
@@ -99,9 +99,21 @@ const updateSky=heavens(scene,camera,halo)
 const updateFlight=flight(scene,camera,halo)
 
 const {scene:tree}=await new GLTFLoader().loadAsync('fir.glb?v=3')
+const surpriseBox=tree.children.filter(o=>o.name.startsWith('Parcel')).sort((a,b)=>b.position.y-a.position.y)[0]
+surpriseBox.position.set(-.16,5.16,.61)
+surpriseBox.rotation.y=-.32
+surpriseBox.scale.setScalar(.335)
+surpriseBox.traverse(o=>{
+  if(o.isMesh && /^(Wrap|Cap)/.test(o.name)){
+    o.material=o.material.clone()
+    o.material.color.set(0xff8000)
+    o.material.emissive.set(0xff7100)
+    o.material.emissiveIntensity=.63
+  }
+})
 tree.updateMatrixWorld(true)
-const surprise=makeSurprise(renderer,texture)
-const album=hangCards(tree,scene,camera,surprise)
+const surprise=makeSurprise(renderer)
+const album=hangCards(tree,scene,camera)
 const parcels=[],batches=new Map(),lights=[]
 let crown
 tree.traverse(o=>{
@@ -172,7 +184,6 @@ scene.add(gleam)
 const modeButton=$('weather'), modes=$('weatherList')
 let mode='飘雪',day=false,daylight=0
 function menu(open){
-  if(open)options(false)
   modes.hidden=!open
   modeButton.setAttribute('aria-expanded',String(open))
   $('hint').style.visibility=open?'hidden':'visible'
@@ -393,28 +404,54 @@ $('home').onclick=()=>{
 }
 const touches=new Map()
 let moved=false,pinching=false,startX,startY
-let autoChange=true,treeTime=0
-function options(open){
-  $('panel').hidden=!open
-  $('options').setAttribute('aria-expanded',String(open))
-}
-$('options').onclick=()=>{
+let treeTime=0,solo=null
+const picker=$('picker'),shoot=$('shoot'),preview=$('preview')
+function pick(){
   menu(false)
-  options($('panel').hidden)
+  picker.hidden=false
+  $('cancel').focus()
 }
-$('playCard').onclick=()=>{
-  options(false)
-  resetGift()
-  surprise.open()
+$('options').onclick=$('reselect').onclick=pick
+$('cancel').onclick=()=>picker.hidden=true
+picker.onclick=e=>{if(e.target===picker)picker.hidden=true}
+function portrait(id){
+  if(solo===null)$('home').click()
+  solo=id
+  album.setSolo(id)
+  picker.hidden=true
+  hint.style.opacity=0
+  $('controls').parentElement.hidden=$('extras').hidden=id!==null
+  shoot.hidden=id===null
+  Array.from($('grid').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
 }
-$('automatic').onclick=()=>{
-  autoChange=!autoChange
-  $('automatic').setAttribute('aria-checked',String(autoChange))
-  $('automatic').querySelector('span').textContent=autoChange?'开':'关'
-  album.restartClock(treeTime)
+for(let i=0;i<album.count;i++){
+  const b=document.createElement('button')
+  b.style.backgroundPosition=(i%6)*20+'% '+Math.floor(i/6)*20+'%'
+  b.setAttribute('aria-label','头像 '+(i+1))
+  b.onclick=()=>portrait(i)
+  $('grid').append(b)
 }
-document.addEventListener('pointerdown',e=>{
-  if(!$('extras').contains(e.target))options(false)
+$('leave').onclick=()=>portrait(null)
+$('snap').onclick=()=>{
+  // Render a clean high-resolution frame only for the still photo.
+  const ratio=renderer.getPixelRatio()
+  try{
+    renderer.setPixelRatio(Math.min(2160/Math.max(innerWidth,innerHeight),Math.sqrt(2600000/(innerWidth*innerHeight))))
+    orbit()
+    album.turn(angle,treeTime,canvas.height)
+    renderer.render(scene,camera)
+    $('picture').src=$('save').href=canvas.toDataURL('image/png')
+    preview.hidden=false
+  }finally{
+    renderer.setPixelRatio(ratio)
+  }
+}
+$('back').onclick=()=>preview.hidden=true
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return
+  if(!preview.hidden)preview.hidden=true
+  else if(!picker.hidden)picker.hidden=true
+  else if(solo!==null)portrait(null)
 })
 function changePositions(){
   menu(false)
@@ -460,9 +497,8 @@ canvas.onpointerup=e=>{
   touches.delete(e.pointerId)
   if(touches.size)return
   if(moved)return
-  if(album.select(e.clientX,e.clientY)){
-    resetGift()
-    hint.style.opacity=0
+  if(solo!==null){
+    shoot.hidden=!shoot.hidden
     return
   }
   const candidates=[]
@@ -477,7 +513,13 @@ canvas.onpointerup=e=>{
     if(distance<radius)candidates.push({root,score:distance/radius+range*.21})
   }
   const hit=candidates.sort((a,b)=>a.score-b.score)[0]
-  if(hit&&hit.root!==opened?.root)unwrap(hit.root)
+  if(hit?.root===surpriseBox){
+    resetGift()
+    surprise.open()
+  }else if(album.select(e.clientX,e.clientY)){
+    resetGift()
+    hint.style.opacity=0
+  }else if(hit&&hit.root!==opened?.root)unwrap(hit.root)
   else resetGift()
 }
 let then=0,treeVisible=false
@@ -488,15 +530,14 @@ function draw(ms){
   const elapsed=Math.max(0,t-then)
   const dt=Math.min(.06,elapsed)
   then=t
-  if(!viewer.hidden || surprise.active || document.hidden){
+  if(!viewer.hidden || !preview.hidden || document.hidden){
     treeVisible=false
-    if(surprise.active && !document.hidden)surprise.draw()
     return
   }
   if(treeVisible)treeTime+=elapsed
   treeVisible=true
   orbit()
-  album.turn(angle,treeTime,canvas.height,autoChange)
+  album.turn(angle,treeTime,canvas.height)
   $('shuffle').disabled=album.moving
   animateGift(t)
   fall(dt,t)
@@ -524,10 +565,11 @@ function draw(ms){
   }
   bulbs.attributes.color.needsUpdate=true
   renderer.render(scene,camera)
+  if(surprise.active)surprise.draw()
 }
 draw(performance.now())
 renderer.setAnimationLoop(draw)
 $('cover').style.opacity=0
 setTimeout(()=>$('cover')?.remove(),500)
-message('每 10 秒自动换位 · 点 67 听彩蛋')
+message('滑动旋转 · 点头像看祝福')
 

@@ -142,7 +142,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft')show(current-1)
 })
 
-export function hangCards(tree,scene,camera,surprise){
+export function hangCards(tree,scene,camera){
   const images=[]
   tree.traverse(o=>{
     if(o.name.startsWith('Portrait'))images.push(o)
@@ -178,16 +178,7 @@ export function hangCards(tree,scene,camera,surprise){
   scene.add(portraits)
   // Keep each photo attached to its own physical frame throughout the flight.
   const travelersById=new Map(frames.map(frame=>[frame.index,frame]))
-  const secret=frames[0].root.clone(true)
-  secret.name='Card67'
-  const face=secret.children.find(o=>o.name.startsWith('Portrait'))
-  face.name='Secret67'
-  face.geometry=new T.PlaneGeometry(.422,.422).translate(0,.022,.033)
-  face.material=new T.MeshBasicMaterial({map:surprise.texture,fog:false})
-  tree.add(secret)
-  frames.push({root:secret,image:face,index:count,slot:{yaw:-.29,height:5.35,radius:.62},
-    tilt:-.06,center:new T.Vector3(),normal:new T.Vector3()})
-  let movingSince=null,nextMove=10
+  let movingSince=null,solo=null
   function shuffle(time){
     if(movingSince!==null)return
     draw().forEach((id,i)=>{
@@ -197,7 +188,6 @@ export function hangCards(tree,scene,camera,surprise){
       frame.arc=Math.atan2(Math.sin(arc),Math.cos(arc))
     })
     movingSince=time
-    nextMove=time+10
   }
   const flecks=new T.BufferGeometry()
   const points=new T.BufferAttribute(new Float32Array(frames.length*4*3),3)
@@ -227,8 +217,7 @@ export function hangCards(tree,scene,camera,surprise){
   glitter.frustumCulled=false
   scene.add(glitter)
   let lastAngle
-  function turn(angle,t,screenHeight,automatic){
-    if(automatic && t>=nextMove)shuffle(t)
+  function turn(angle,t,screenHeight){
     const elapsed=movingSince===null?0:t-movingSince
     const flash=movingSince===null?0:Math.sin(Math.PI*Math.min(1,elapsed/3.6))*.36
     glitter.material.uniforms.time.value=t
@@ -256,11 +245,17 @@ export function hangCards(tree,scene,camera,surprise){
           frame.destination=null
         }
       }
+      const hidden=solo!==null && frame.index!==solo
+      if(solo!==null){
+        yaw=angle
+        radius=1.48
+        height=hidden?-100:3.04
+      }
       root.position.set(Math.sin(yaw)*radius,height,Math.cos(yaw)*radius)
       const delta=Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))
       const face=1-T.MathUtils.smoothstep(Math.abs(delta),1.18,1.83)
-      root.rotation.set(-.06,yaw+.49*delta*face,frame.tilt+sway,'YXZ')
-      root.scale.setScalar(Math.max(.0001,face))
+      root.rotation.set(-.06,yaw+.49*delta*face,solo===null?frame.tilt+sway:0,'YXZ')
+      root.scale.setScalar(solo===null?Math.max(.0001,face):hidden?.0001:2.5)
       root.updateMatrixWorld(true)
       root.traverse(o=>o.userData.refresh?.())
       frame.visible=face>.48
@@ -272,7 +267,6 @@ export function hangCards(tree,scene,camera,surprise){
           points.setXYZ(corner++,pt.x,pt.y,pt.z)
         }
       }
-      if(root===secret)continue
       const source=image.geometry.attributes.position
       for(let i=0;i<source.count;i++){
         pt.fromBufferAttribute(source,i).applyMatrix4(image.matrixWorld)
@@ -300,13 +294,9 @@ export function hangCards(tree,scene,camera,surprise){
       }
     }
     if(!chosen)return false
-    if(chosen.root===secret){
-      surprise.open()
-      return true
-    }
     show(chosen.index,{x,y})
     document.getElementById('exit').focus()
     return true
   }
-  return {select,turn,shuffle,restartClock(time){nextMove=time+10},get moving(){return movingSince!==null}}
+  return {select,turn,shuffle,count,setSolo(id){solo=id;lastAngle=undefined},get moving(){return movingSince!==null}}
 }
