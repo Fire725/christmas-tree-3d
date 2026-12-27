@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07182b">
+<title>星光下的圣诞相册 🎄</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preload" href="cards.jpg" as="image">
+<link rel="preload" href="fir.glb" as="fetch" crossorigin>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#061327;color:white;font:15px system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas,#cover{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#cover{background:#061327 url(cover.jpg) center/contain no-repeat;display:grid;place-items:center;z-index:2;transition:opacity .45s}
+#cover span,#hint{background:#071728b3;padding:8px 16px;border-radius:24px;letter-spacing:.06em;font-size:13px;white-space:nowrap}
+#cover span{position:absolute;bottom:12%}
+nav{position:fixed;bottom:calc(17px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.bar{display:flex;align-items:center;background:linear-gradient(130deg,#162f42eb,#071425ee);border:1px solid #ffebbf65;border-radius:38px;padding:5px;box-shadow:0 7px 30px #02102055;backdrop-filter:blur(16px)}
+button{appearance:none;border:none;color:#fff8eb;background:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px;height:44px;font:inherit;font-size:14px;white-space:nowrap;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active,button[aria-pressed=true]{background:#ffe3ab22}
+button[aria-pressed=true]{color:#ffda87}
+svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px;color:#ffe1a0}
+#home{border-left:1px solid #ffffff30;border-radius:0;height:25px;margin-left:3px}
+#weatherList{position:absolute;bottom:65px}
+[hidden]{display:none!important}
+#hint{transition:opacity .5s;pointer-events:none}
+#viewer{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse,#0c253e80,#010a18ef);backdrop-filter:blur(6px);z-index:3;touch-action:none}
+#print{width:min(74vw,57vh,435px);padding:3.3% 3.3% 0;background:linear-gradient(145deg,#fffefa,#ffe8c1);border:2px solid #deb46c;border-radius:10px;box-shadow:0 20px 65px #0009,0 0 36px #ffbc5e38;position:relative}
+#photo{aspect-ratio:1;background:url(cards.jpg) 0 0/600% 600%;border-radius:3px}
+#counter{color:#765221;font:italic 16px Georgia;text-align:center;line-height:2.6em;letter-spacing:.12em}
+#exit,#turn button{border:1px solid #ffe9c577;width:44px;font-size:26px;background:#11293ecc}
+#exit{position:absolute;top:calc(env(safe-area-inset-top) + 20px);right:20px}
+#turn{display:flex;gap:24px;margin-top:22px;justify-content:center}
+#viewer i{position:absolute;pointer-events:none;text-shadow:0 0 8px currentColor}
+@media(max-width:365px){button{padding:0 9px;font-size:13px}}
+@media(max-height:530px){nav{left:auto;right:10px;transform:none;bottom:10px}.bar{padding:2px}button{height:36px}#hint{display:none}}
+</style>
+<div id="cover"><span id="status">正在点亮圣诞树…</span></div>
+<nav>
+<div id="hint" role="status">滑动环看 · 双指缩放 · 轻点相卡或礼盒</div>
+<div class="bar" id="weatherList" hidden>
+<button data-mode="晴天">晴天</button><button data-mode="飘雪" aria-pressed="true">飘雪</button><button data-mode="大雪">大雪</button><button data-mode="下雨">下雨</button>
+</div>
+<div class="bar">
+<button id="day" aria-label="切换到白天"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span>白天</span></button>
+<button id="weather" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m10 0-1 4 4 1M4 14l4 1-1 4m10 0-1-4 4-1"/></svg><span>飘雪</span></button>
+<button id="music" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>八音盒</button>
+<button id="home" aria-label="恢复初始视角"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
+</div>
+</nav>
+<section id="viewer" role="dialog" aria-modal="true" aria-label="圣诞相册" hidden>
+  <button id="exit" aria-label="关闭相册">×</button>
+  <div id="print"><div id="photo" role="img" aria-label="圣诞相卡"></div><div id="counter" aria-live="polite"></div></div>
+  <div id="turn"><button id="prev" aria-label="上一张">‹</button><button id="next" aria-label="下一张">›</button></div>
+</section>
+<audio loop preload="none" src="music.mp3"></audio>
+<script>
+window.setTimeout(()=>{if(document.getElementById('cover'))document.getElementById('status').textContent='加载较慢，轻点重试或用浏览器打开'},18000)
+document.getElementById('status').onclick=()=>location.reload()
+</script>
+<script type="module" src="scene.js"></script>
+</html>
