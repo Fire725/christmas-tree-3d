@@ -1,11 +1,12 @@
 import * as T from './three.module.js'
 import {GLTFLoader} from './GLTFLoader.js'
-import {hangCards} from './album.js'
-import {village,height} from './village.js'
+import {hangCards} from './album.js?v=3'
+import {village,height} from './village.js?v=3'
 import {heavens} from './heavens.js'
 import {flight} from './sleigh.js'
 
 const $ = id => document.getElementById(id)
+const viewer=$('viewer')
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(43,1,.08,95)
 const renderer = new T.WebGLRenderer({antialias:true, powerPreference:'high-performance'})
@@ -96,7 +97,7 @@ const updateVillage=village(scene,halo,ground)
 const updateSky=heavens(scene,camera,halo)
 const updateFlight=flight(scene,camera,halo)
 
-const {scene:tree}=await new GLTFLoader().loadAsync('fir.glb')
+const {scene:tree}=await new GLTFLoader().loadAsync('fir.glb?v=3')
 tree.updateMatrixWorld(true)
 const album=hangCards(tree,scene,camera)
 const parcels=[],batches=new Map(),lights=[]
@@ -107,7 +108,7 @@ tree.traverse(o=>{
   if(o.name.startsWith('Bulb'))lights.push(o.position.clone())
   if(!o.isMesh||o.name.startsWith('Portrait'))return
   const mat=o.material
-  if(mat.name.startsWith('Fir'))mat.side=T.DoubleSide
+  if(mat.name.startsWith('Fir')||o.name.startsWith('Bow'))mat.side=T.DoubleSide
   const id=o.geometry.uuid+mat.uuid
   if(!batches.has(id))batches.set(id,[])
   batches.get(id).push(o)
@@ -115,9 +116,15 @@ tree.traverse(o=>{
 for(const objects of batches.values()){
   const {geometry,material}=objects[0]
   const group=new T.InstancedMesh(geometry,material,objects.length)
+  if(objects[0].name.startsWith('Bulb'))group.material=new T.MeshBasicMaterial({fog:false})
+  if(objects[0].parent.name.startsWith('Card'))group.frustumCulled=false
   group.castShadow=material.name!=='Starlight'
   group.receiveShadow=true
   objects.forEach((o,i)=>{
+    if(o.name.startsWith('Bulb')){
+      const tint=[0xff2345,0x15dfcd,0x758bff,0xff60ab][Math.floor(i/3)%4]
+      group.setColorAt(i,new T.Color(i%3===0?tint:0xffedb0))
+    }
     group.setMatrixAt(i,o.matrixWorld)
     o.userData.refresh=()=>{
       group.setMatrixAt(i,o.matrixWorld)
@@ -133,8 +140,32 @@ const twinkle=new T.Points(bulbs,new T.PointsMaterial({
   map:halo,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,size:.79
 }))
 scene.add(twinkle)
+const strands=[0xff365e,0x29ffc5,0x60a4ff,0xff56be].map(c=>new T.Color(c))
 const aureole=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffac36,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
 scene.add(aureole)
+const gleam=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{time:{value:0}},
+  vertexShader:`varying vec2 v;
+    void main(){
+      v=uv*2.-1.;
+      vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
+      p.xy+=v*.92;
+      gl_Position=projectionMatrix*p;
+    }`,
+  fragmentShader:`varying vec2 v;
+    uniform float time;
+    void main(){
+      float r=length(v);
+      float a=atan(v.y,v.x);
+      float pulse=.58+.42*sin(time*2.9);
+      float crossLight=pow(abs(cos(2.*a)),64.)*max(0.,1.-r);
+      float rays=pow(abs(sin(5.*a)),32.)*max(0.,1.-r*1.55);
+      float core=pow(max(0.,1.-r*2.6),3.);
+      gl_FragColor=vec4(1.,.86,.49,core+(.38+.62*pulse)*(crossLight+rays));
+    }`
+}))
+scene.add(gleam)
 const modeButton=$('weather'), modes=$('weatherList')
 let mode='飘雪',day=false,daylight=0
 function menu(open){
@@ -341,6 +372,7 @@ function orbit(){
   crown.updateMatrixWorld(true)
   crown.userData.refresh()
   aureole.position.copy(crown.position).addScaledVector(camera.position.clone().sub(crown.position).normalize(),.21)
+  gleam.position.copy(aureole.position)
 }
 window.addEventListener('resize',resize)
 resize()
@@ -353,13 +385,22 @@ $('home').onclick=()=>{
   menu(false)
 }
 const touches=new Map()
-let moved=false,startX,startY
+let moved=false,rotated=false,pinching=false,startX,startY
+function changePositions(){
+  menu(false)
+  album.shuffle(performance.now()/1000)
+  hint.style.opacity=0
+  $('shuffle').animate([{transform:'scale(.94)'},{transform:'scale(1.05)'},{transform:'none'}],{duration:330})
+}
+$('shuffle').onclick=changePositions
 function separation(){
   const [a,b]=touches.values()
   return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
 }
 canvas.onpointerdown=e=>{
   menu(false)
+  if(!touches.size)rotated=pinching=false
+  else pinching=true
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
   moved=touches.size>1
@@ -377,7 +418,8 @@ canvas.onpointermove=e=>{
   if(dist){
     zoom=clamp(zoom*separation()/dist,.77,2.65)
     focus=clamp(focus+(y-old.y)*.008,.85,5.4)
-  }else if(moved){
+  }else if(moved&&!pinching){
+    if(x!==old.x||y!==old.y)rotated=true
     angle-=(x-old.x)*.009
     elevation=clamp(elevation+(y-old.y)*.006,0,1.39)
   }
@@ -385,10 +427,15 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{
   zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.77,2.65)
 }
-canvas.onpointercancel=e=>touches.delete(e.pointerId)
+canvas.onpointercancel=e=>{
+  touches.delete(e.pointerId)
+  rotated=false
+}
 canvas.onpointerup=e=>{
   touches.delete(e.pointerId)
-  if(moved||touches.size)return
+  if(touches.size)return
+  if(rotated)return changePositions()
+  if(moved)return
   if(album.select(e.clientX,e.clientY)){
     resetGift()
     hint.style.opacity=0
@@ -415,8 +462,9 @@ function draw(ms){
   const t=ms/1000
   const dt=Math.min(.06,t-then)
   then=t
+  if(!viewer.hidden)return
   orbit()
-  album.turn(angle)
+  album.turn(angle,t,canvas.height)
   animateGift(t)
   fall(dt,t)
   daylight=clamp(daylight+dt*(day?1.5:-1.5),0,1)
@@ -432,11 +480,14 @@ function draw(ms){
   ground.material.color.setRGB(.095+daylight*.25,.184+daylight*.24,.34+daylight*.21)
   aureole.scale.setScalar(2.45+.24*Math.sin(t*2))
   aureole.material.opacity=.92-.4*daylight
+  gleam.material.uniforms.time.value=t
+  crown.material.emissiveIntensity=.57+.24*Math.sin(t*2.9)
   for(let i=0;i<lights.length;i++){
     const bright=(1.4+Math.sin(i*17+t*(2+i%3*.45))*.65)*(1-.51*daylight)
-    lightColors[3*i]=bright
-    lightColors[3*i+1]=bright*(i%9===0?.1:.39)
-    lightColors[3*i+2]=bright*.075
+    const color=i%3===0?strands[Math.floor(i/3)%strands.length]:null
+    lightColors[3*i]=bright*(color?.r??1)
+    lightColors[3*i+1]=bright*(color?.g??.39)
+    lightColors[3*i+2]=bright*(color?.b??.075)
   }
   bulbs.attributes.color.needsUpdate=true
   renderer.render(scene,camera)
@@ -445,5 +496,5 @@ draw(performance.now())
 renderer.setAnimationLoop(draw)
 $('cover').style.opacity=0
 setTimeout(()=>$('cover')?.remove(),500)
-message('滑动环看 · 双指缩放 · 轻点相卡或礼盒')
+message('转动后自动换位 · 轻点相卡或礼盒')
 

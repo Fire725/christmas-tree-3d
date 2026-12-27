@@ -6,14 +6,16 @@
 <title>星光下的圣诞相册 🎄</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="preload" href="cards.jpg" as="image">
-<link rel="preload" href="fir.glb" as="fetch" crossorigin>
+<link rel="preload" href="fir.glb?v=3" as="fetch" crossorigin>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#061327;color:white;font:15px system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 canvas,#cover{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#cover{background:#061327 url(cover.jpg) center/contain no-repeat;display:grid;place-items:center;z-index:2;transition:opacity .45s}
+#cover{background:radial-gradient(ellipse at 50% 44%,#194056,#051327 65%);display:grid;place-items:center;z-index:2;transition:opacity .45s}
+#cover::before{content:'✦';margin-bottom:10vh;font-size:4rem;color:#ffe8a2;text-shadow:0 0 22px #ffb335;animation:light 1.2s ease-in-out infinite alternate}
+@keyframes light{to{opacity:.52;transform:scale(.8)}}
 #cover span,#hint{background:#071728b3;padding:8px 16px;border-radius:24px;letter-spacing:.06em;font-size:13px;white-space:nowrap}
-#cover span{position:absolute;bottom:12%}
+#cover span{position:absolute;top:54%}
 nav{position:fixed;bottom:calc(17px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px}
 .bar{display:flex;align-items:center;background:linear-gradient(130deg,#162f42eb,#071425ee);border:1px solid #ffebbf65;border-radius:38px;padding:5px;box-shadow:0 7px 30px #02102055;backdrop-filter:blur(16px)}
 button{appearance:none;border:none;color:#fff8eb;background:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px;height:44px;font:inherit;font-size:14px;white-space:nowrap;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -21,36 +23,71 @@ button:active,button[aria-pressed=true]{background:#ffe3ab22}
 button[aria-pressed=true]{color:#ffda87}
 svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px;color:#ffe1a0}
 #home{border-left:1px solid #ffffff30;border-radius:0;height:25px;margin-left:3px}
+#shuffle{background:linear-gradient(145deg,#ffefc7,#efbd74);color:#352813;font-weight:600}
+#shuffle svg{color:inherit}
+#controls button{padding:0 clamp(7px,2.25vw,14px)}
+@media(max-width:374px){#controls button{gap:3px;font-size:13px;padding:0 6px}#controls svg{width:17px}}
+@media(max-width:330px){#controls #shuffle svg{display:none}}
 #weatherList{position:absolute;bottom:65px}
 [hidden]{display:none!important}
 #hint{transition:opacity .5s;pointer-events:none}
-#viewer{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse,#0c253e80,#010a18ef);backdrop-filter:blur(6px);z-index:3;touch-action:none}
-#print{width:min(74vw,57vh,435px);padding:3.3% 3.3% 0;background:linear-gradient(145deg,#fffefa,#ffe8c1);border:2px solid #deb46c;border-radius:10px;box-shadow:0 20px 65px #0009,0 0 36px #ffbc5e38;position:relative}
-#photo{aspect-ratio:1;background:url(cards.jpg) 0 0/600% 600%;border-radius:3px}
+#viewer{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse,#122f4380,#010a18ef);backdrop-filter:blur(6px);z-index:3;touch-action:none;overflow:hidden}
+#stage{width:min(69vw,56vh,435px);position:relative}
+#print{transform-style:preserve-3d;position:relative}
+#front,#reverse{border:2px solid #deb46c;border-radius:11px;box-shadow:0 20px 65px #0009,0 0 36px #ffbc5e38;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#front{padding:3.5% 3.5% 0;position:relative;overflow:hidden;background:linear-gradient(150deg,#fffefa,#ffe9c1 62%,#fff7e7)}
+#front::after{position:absolute;inset:0;content:"";background:linear-gradient(105deg,transparent 35%,#fffceb96 50%,transparent 65%);transform:translateX(-115%);pointer-events:none}
+#front.shine::after{animation:sweep .86s ease-out forwards}
+@keyframes sweep{to{transform:translateX(115%)}}
+#reverse{position:absolute;inset:0;transform:rotateY(180deg);display:grid;place-content:center;color:#ffdf8a;text-shadow:0 0 22px #ffbf65;font-size:clamp(48px,12vw,83px);background:repeating-linear-gradient(45deg,#ffffff08 0 1px,transparent 1px 12px),radial-gradient(ellipse,#276456,#06302d 75%);outline:1px solid #e6c379;outline-offset:-10px}
+#reverse::before{content:"✦";padding:.22em .34em;border:3px double #ffdd88;border-radius:50%}
+#photo{aspect-ratio:1;background:url(cards.jpg) 0 0/600% 600%;border-radius:4px}
 #counter{color:#765221;font:italic 16px Georgia;text-align:center;line-height:2.6em;letter-spacing:.12em}
+#wishes{position:absolute;inset:0;pointer-events:none}
+.wish{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;color:#ffe69c;font:600 clamp(17px,min(5vw,3.3vh),25px)/1.53 'Songti SC',SimSun,serif;text-shadow:0 0 5px #ffb547,0 0 15px #ffac434d;white-space:pre}
+.wish:lang(zh){right:calc(100% + min(4.5vw,38px))}
+.wish:lang(en){left:calc(100% + min(4.5vw,38px));font:600 clamp(12px,min(3.65vw,2.65vh),19px)/1.35 Georgia,serif}
+.wish span{position:relative;min-height:.54em;display:block;animation:fall-gold 1.09s cubic-bezier(.19,.72,.25,1) var(--wait) both}
+.wish span::before,.comet{content:"";position:absolute;bottom:85%;left:50%;width:2px;height:min(15vh,105px);background:linear-gradient(transparent,#ffb24461 70%,#fff6bd);filter:drop-shadow(0 0 4px #f9bb4d);pointer-events:none}
+.wish span::before{animation:fade-tail 1.09s ease-out var(--wait) both}
+@keyframes fall-gold{0%{transform:translateY(-100vh);opacity:0}26%{opacity:1}72%{color:#fffbd6;text-shadow:0 0 10px #ffe7ab,0 0 20px #ffba29}100%{transform:none;opacity:1}}
+@keyframes fade-tail{0%,100%{opacity:0}50%{opacity:.92}90%{opacity:.3}}
+.comet{top:0;bottom:auto;animation:drip var(--speed) linear var(--wait) infinite both;opacity:0;width:1px}
+.comet::after{content:'✦';color:#fff2b6;position:absolute;bottom:-6px;left:-5px;font-size:12px}
+@keyframes drip{0%{transform:translateY(-22vh);opacity:0}18%{opacity:.84}56%,100%{transform:translateY(100vh);opacity:0}}
+#exit,#turn{z-index:2}
 #exit,#turn button{border:1px solid #ffe9c577;width:44px;font-size:26px;background:#11293ecc}
 #exit{position:absolute;top:calc(env(safe-area-inset-top) + 20px);right:20px}
 #turn{display:flex;gap:24px;margin-top:22px;justify-content:center}
-#viewer i{position:absolute;pointer-events:none;text-shadow:0 0 8px currentColor}
+#viewer .spark{position:absolute;pointer-events:none;text-shadow:0 0 8px currentColor}
+@media(max-height:480px){#stage{width:50vh}.wish{font-size:14px}.wish:lang(en){font-size:11px}#turn{margin-top:10px}}
 @media(max-width:365px){button{padding:0 9px;font-size:13px}}
 @media(max-height:530px){nav{left:auto;right:10px;transform:none;bottom:10px}.bar{padding:2px}button{height:36px}#hint{display:none}}
 </style>
 <div id="cover"><span id="status">正在点亮圣诞树…</span></div>
 <nav>
-<div id="hint" role="status">滑动环看 · 双指缩放 · 轻点相卡或礼盒</div>
+<div id="hint" role="status">转动后自动换位 · 轻点相卡或礼盒</div>
 <div class="bar" id="weatherList" hidden>
 <button data-mode="晴天">晴天</button><button data-mode="飘雪" aria-pressed="true">飘雪</button><button data-mode="大雪">大雪</button><button data-mode="下雨">下雨</button>
 </div>
-<div class="bar">
+<div class="bar" id="controls">
 <button id="day" aria-label="切换到白天"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span>白天</span></button>
 <button id="weather" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m10 0-1 4 4 1M4 14l4 1-1 4m10 0-1-4 4-1"/></svg><span>飘雪</span></button>
+<button id="shuffle" aria-label="随机更换头像位置"><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.6-1.6 5-3.6M14 9.5C15.5 7 17 6 19 6h2m-3-3 3 3-3 3"/></svg>换位置</button>
 <button id="music" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>八音盒</button>
 <button id="home" aria-label="恢复初始视角"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
 </div>
 </nav>
 <section id="viewer" role="dialog" aria-modal="true" aria-label="圣诞相册" hidden>
   <button id="exit" aria-label="关闭相册">×</button>
-  <div id="print"><div id="photo" role="img" aria-label="圣诞相卡"></div><div id="counter" aria-live="polite"></div></div>
+  <div id="meteors" aria-hidden="true"></div>
+  <div id="stage">
+    <div id="wishes"></div>
+    <div id="print">
+      <div id="front"><div id="photo" role="img" aria-label="圣诞相卡"></div><div id="counter" aria-live="polite"></div></div>
+      <div id="reverse" aria-hidden="true"></div>
+    </div>
+  </div>
   <div id="turn"><button id="prev" aria-label="上一张">‹</button><button id="next" aria-label="下一张">›</button></div>
 </section>
 <audio loop preload="none" src="music.mp3"></audio>
@@ -58,5 +95,5 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 window.setTimeout(()=>{if(document.getElementById('cover'))document.getElementById('status').textContent='加载较慢，轻点重试或用浏览器打开'},18000)
 document.getElementById('status').onclick=()=>location.reload()
 </script>
-<script type="module" src="scene.js"></script>
+<script type="module" src="scene.js?v=3"></script>
 </html>

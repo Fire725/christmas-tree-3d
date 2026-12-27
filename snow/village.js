@@ -18,39 +18,42 @@ export function height(x,z){
   return T.MathUtils.smoothstep(d,1.8,4)*(drift+ridges)+(dune1+dune2+bank)*T.MathUtils.smoothstep(d,1.8,2.43)
 }
 
-function treeGeometry(){
+function treeGeometry(profile){
   const vertices=[],colors=[]
+  const {levels,width,lift,droop,spread,green,snow}=profile
   function face(a,b,c,color){
     vertices.push(...a,...b,...c)
-    const rgb=new T.Color(color).multiplyScalar(.72+.35*random()).toArray()
+    const rgb=new T.Color(color).multiplyScalar(.73+.38*random()).toArray()
     colors.push(...rgb,...rgb,...rgb)
   }
-  for(let layer=0;layer<12;layer++){
-    const y=.11+.071*layer
-    const r=.208*(1-layer/14)
-    const n=14-Math.floor(layer/2)
+  const point=(angle,rad,h)=>[Math.sin(angle)*rad,h,Math.cos(angle)*rad]
+  for(let layer=0;layer<levels;layer++){
+    const fraction=layer/levels
+    const y=lift+fraction*(.93-lift)
+    const r=width*Math.pow(1-fraction,spread)
+    const n=13-Math.floor(fraction*6)
     for(let i=0;i<n;i++){
-      const a=tau*i/n+layer*2.39
-      const length=r*(.77+.32*random())
-      const level=y+.038*random()
-      const point=(angle,rad,h)=>[Math.sin(angle)*rad,h,Math.cos(angle)*rad]
-      const trunk=[0,level+.14,0]
-      const left=point(a-4/n,length*.73,level)
-      const right=point(a+4/n,length*.73,level)
-      const center=point(a,length,level-.047)
-      face(trunk,left,center,0x163939)
-      face(trunk,center,right,0x0d3837)
-      for(let side=-1;side<=1;side++){
-        const angle=a+side*2.9/n
-        const tip=point(angle,length*(1-.14*Math.abs(side)),level-.023+random()*.025)
-        const mid=point(angle,length*.56,level+.087)
-        const l=point(angle-1.82/n,length*.8,level+.012)
-        const h=point(angle+1.82/n,length*.8,level+.012)
-        face(mid,l,tip,0x99b2d1)
-        face(mid,tip,h,0xe0edff)
-        face(trunk,l,mid,0xc8dbf2)
-        face(trunk,mid,h,0x91abc1)
+      const a=tau*i/n+layer*2.39+random()*.12
+      const length=r*(.69+.48*random())
+      const level=y+.04*random()
+      const trunk=[0,level+1.04/levels,0]
+      const mid=point(a,length*.6,level+.02)
+      const left=point(a-3.7/n,length*.7,level-.012)
+      const right=point(a+3.7/n,length*.7,level-.012)
+      const tip=point(a,length,level-droop)
+      face(trunk,left,tip,green)
+      face(trunk,tip,right,green)
+      for(let k=-2;k<=2;k++){
+        const angle=a+k*1.58/n
+        const end=point(angle,length*(1-.1*Math.abs(k)),level-droop-.027*random())
+        const p=point(angle-.93/n,length*.77,level+.004)
+        const q=point(angle+.93/n,length*.77,level+.004)
+        const snowy=random()<snow
+        face(mid,p,end,snowy?0x9dbbd6:green)
+        face(mid,end,q,snowy?0xe4f3ff:green)
       }
+      face(trunk,left,mid,0xb0c8df)
+      face(trunk,mid,right,0xe2ecff)
     }
   }
   const geo=new T.BufferGeometry()
@@ -60,28 +63,66 @@ function treeGeometry(){
   return geo
 }
 
+function birch(){
+  const branches=[]
+  function limb(from,to,radius){
+    const delta=to.clone().sub(from)
+    const geometry=new T.CylinderGeometry(radius*.36,radius,delta.length(),5)
+    const pivot=from.clone().lerp(to,.5)
+    geometry.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize()))
+    branches.push(geometry.translate(pivot.x,pivot.y,pivot.z))
+  }
+  limb(new T.Vector3(),new T.Vector3(.02,1,0),.019)
+  for(let i=0;i<18;i++){
+    const a=i*2.4,h=.23+i*.038
+    const base=new T.Vector3(.02*h,h,0)
+    const end=new T.Vector3(Math.cos(a)*.22,.25+random()*.12,Math.sin(a)*.22)
+      .multiplyScalar(1-h*.68).add(base)
+    limb(base,end,.008)
+    for(let j=0;j<4;j++){
+      const fork=base.clone().lerp(end,.35+j*.14)
+      const tip=fork.clone().add(new T.Vector3(.062*Math.cos(a+j),.09,.069*Math.sin(a+j)))
+      limb(fork,tip,.0036)
+    }
+  }
+  return mergeGeometries(branches)
+}
+
 function forest(scene){
-  const poses=[]
+  const species=[
+    {levels:12,width:.195,lift:.1,droop:.046,spread:.81,green:0x103e35,snow:.67},
+    {levels:8,width:.33,lift:.16,droop:.024,spread:.76,green:0x236656,snow:.87},
+    {levels:14,width:.13,lift:.08,droop:.092,spread:.52,green:0x123738,snow:.32},
+    {levels:7,width:.28,lift:.39,droop:-.006,spread:.45,green:0x1a5843,snow:.51}
+  ]
+  const batches=species.map(()=>[])
+  const bare=[],trunks=[]
   for(let i=0;i<132;i++){
     const a=tau*(i+random()*.42)/132
-    const r=17+random()*14
+    const r=18+random()*13
     const x=Math.sin(a)*r,z=-Math.cos(a)*r
     const size=3+random()*4.3
     const pose=new T.Object3D()
     pose.position.set(x,height(x,z)-.09,z)
     pose.rotation.set(0,random()*tau,(random()-.5)*.095)
-    pose.scale.set(1.28*size,size,1.28*size)
+    pose.scale.setScalar(size)
     pose.updateMatrix()
-    poses.push(pose.matrix)
+    if(i%6===2){
+      bare.push(pose.matrix)
+    }else{
+      batches[Math.floor(random()*species.length)].push(pose.matrix)
+      trunks.push(pose.matrix)
+    }
+  }
+  function plant(geometry,material,poses){
+    const group=new T.InstancedMesh(geometry,material,poses.length)
+    poses.forEach((matrix,i)=>group.setMatrixAt(i,matrix))
+    scene.add(group)
   }
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const crowns=new T.InstancedMesh(treeGeometry(),mat,poses.length)
-  const trunks=new T.InstancedMesh(new T.CylinderGeometry(.01,.021,.71,6).translate(0,.355,0),new T.MeshLambertMaterial({color:0x332328}),poses.length)
-  poses.forEach((matrix,i)=>{
-    crowns.setMatrixAt(i,matrix)
-    trunks.setMatrixAt(i,matrix)
-  })
-  scene.add(crowns,trunks)
+  species.forEach((profile,i)=>plant(treeGeometry(profile),mat,batches[i]))
+  plant(new T.CylinderGeometry(.01,.021,.74,6).translate(0,.37,0),new T.MeshLambertMaterial({color:0x332328}),trunks)
+  plant(birch(),new T.MeshLambertMaterial({color:0xbabecb}),bare)
   return mat
 }
 
@@ -101,40 +142,99 @@ function cabins(scene,halo){
     geo.setAttribute('color',new T.Float32BufferAttribute(data,3))
     ;(lit?windows:wood).push(geo)
   }
-  for(const a of [-.311,.38,1.1,1.89,2.52,3.32,4.08,4.74,5.46]){
-    const r=15.9+random()*1.4
+const cottages=[
+    [-.29,'alpine'],[.307,'tower'],[1.1,'lodge'],[1.89,'loft'],[2.52,'tower'],
+    [3.32,'lodge'],[4.08,'alpine'],[4.74,'loft'],[5.46,'lodge']
+  ]
+  for(const [a,style] of cottages){
+    const r=16+random()*1.25
     const house=new T.Object3D()
     const x=r*Math.sin(a),z=-r*Math.cos(a)
-    house.position.set(x,height(x,z)-.34,z)
-    house.rotation.y=-a+.24
-    house.scale.setScalar(.72+.23*random())
+    house.position.set(x,height(x,z)-.29,z)
+    house.rotation.y=-a+(random()-.5)*.59
+    house.scale.setScalar(.81+.13*random())
     house.updateMatrix()
     const block=(...args)=>add(house.matrix,...args)
-    const beam=0x421e16
-    block(0x754333,4,2.75,3.46,0,.92,0)
-    for(let i=0;i<14;i++){
-      const width=Math.min(4.05,(3.79-1.1-i*.19)*2.6)
-      block(i%2?0x8e5132:0x693524,width,.18,3.53,0,1.08+i*.19,0)
+    const beam=0x442322, snow=0xe6f4ff
+    function lamp(x,y,z){
+      lamps.push(new T.Vector3(x,y,z).applyMatrix4(house.matrix))
     }
-    for(const side of [-1,1]){
-      block(beam,3.09,.23,4.19,1.18*side,3,0,-side*.648)
-      block(0xe3eeff,3.16,.27,4.22,1.18*side,3.19,0,-side*.648)
-      block(beam,.16,2.7,.18,side*1.96,1,1.75)
-      for(let i=0;i<12;i++){
-        const pt=new T.Vector3(i*.204*side,3.78-i*.155,2.15)
-        lamps.push(pt.applyMatrix4(house.matrix))
+    function pane(x,y,w,h,z=1.79){
+      block(beam,w+.15,h+.15,.14,x,y,z)
+      block(0xffaf44,w,h,.06,x,y,z+.086,0,true)
+      block(beam,.043,h,.04,x,y,z+.14)
+      block(beam,w,.044,.04,x,y,z+.14)
+      block(snow,w+.17,.079,.255,x,y-h/2-.068,z+.134)
+      glows.push(new T.Vector3(x,y,z+.26).applyMatrix4(house.matrix))
+    }
+    function gable(cx,eave,width,rise,depth,color){
+      const slope=Math.atan2(rise,width/2)
+      const length=Math.hypot(rise,width/2)
+      const count=Math.ceil(rise/.122)
+      for(let i=0;i<count;i++){
+        block(color,width*(1-i/count),rise/count+.003,depth,cx,eave+i*rise/count,0)
+      }
+      for(const s of [-1,1]){
+        const mid=cx+width*s/4
+        block(beam,length+.46,.26,depth+.54,mid,eave+rise*.5,0,-s*slope)
+        block(snow,length+.48,.23,depth+.57,mid,eave+rise*.5+.195,0,-s*slope)
+        for(let i=1;i<=12;i++){
+          lamp(cx+s*width*i/24,eave+rise*(1-i/12)-.056,depth/2+.34)
+        }
       }
     }
-    block(beam,.72,1.95,.14,0,1,1.83)
-    block(0x5f3e32,.48,1.6,.51,1.28,3.36,-.6)
-    block(0xf1f6ff,.62,.21,.65,1.28,4.2,-.6)
-    for(const [u,v,s] of [[-1.19,1.47,.83],[1.19,1.47,.83],[0,2.95,.6],[0,1.55,.34]]){
-      block(beam,s+.15,s+.18,.15,u,v,1.86)
-      block(0xffb145,s,s,.07,u,v,1.95,0,true)
-      block(beam,.049,s,.04,u,v,2)
-      block(beam,s,.053,.04,u,v,2)
-      block(0xe1f2ff,s+.16,.075,.28,u,v-s/2-.05,1.98)
-      glows.push(new T.Vector3(u,v,2.12).applyMatrix4(house.matrix))
+    const wall={alpine:0x91422a,tower:0x31535d,lodge:0x7d2930,loft:0xd19e62}[style]
+    const eave={alpine:2.94,tower:2.12,lodge:1.42,loft:3.54}[style]
+    block(wall,4,eave+.52,3.5,0,eave/2-.26,0)
+    block(beam,.76,1.96,.18,0,.87,1.79)
+    block(0xd08740,.088,1.94,.09,-.42,.87,1.91)
+    pane(0,1.38,.39,.47,1.91)
+    for(const s of [-1,1]){
+      block(beam,.149,eave,.16,s*1.91,eave/2,1.78)
+      pane(s*1.22,1.09,.79,.79)
+      for(const z of [-.85,.71]){
+        block(beam,.14,.96,.85,s*2,1.09,z)
+        block(0xffb155,.08,.77,.65,s*2.065,1.09,z,0,true)
+        block(beam,.09,.78,.059,s*2.083,1.09,z)
+      }
+    }
+    if(style==='tower'){
+      gable(0,eave,4.2,1.12,3.5,wall)
+      const tx=-.94
+      block(0x426372,1.42,4.36,1.45,tx,2.08,1.33)
+      gable(tx,4.16,1.63,1.58,4.12,0x426372)
+      pane(tx,3.44,.68,1.01,2.08)
+      pane(tx,1.55,.63,.91,2.08)
+      block(beam,1.59,.22,1.75,tx,2.69,1.35)
+      block(snow,1.68,.105,1.82,tx,2.83,1.35)
+      block(0xebaa50,.06,.51,.06,tx,6.04,0)
+      lamp(tx,6.31,0)
+    }else if(style==='lodge'){
+      gable(0,eave,4.16,3.06,3.5,wall)
+      pane(0,2.68,1.25,1.12)
+      block(beam,3.94,.12,.18,0,1.91,1.84)
+      for(const s of [-1,1])block(beam,.11,2.64,.15,.83*s,2.66,1.88,.59*s)
+    }else{
+      gable(0,eave,4.1,style==='loft'?1.18:1.97,3.5,wall)
+      for(const u of [-1.23,0,1.23])pane(u,eave-.53,.66,.71)
+      if(style==='alpine'){
+        block(beam,4.38,.16,1.1,0,1.95,2.21)
+        for(let k=-8;k<=8;k++)block(beam,.075,.52,.08,k*.25,2.26,2.74)
+        block(snow,4.19,.108,.17,0,2.56,2.74)
+        pane(0,3.66,.68,.67)
+      }else{
+        block(beam,4.16,.15,.13,0,2.23,1.9)
+        for(const s of [-1,1]){
+          block(beam,.095,1.33,.12,s*.57,2.88,1.84)
+          block(beam,.12,1.66,.145,s*1.17,4.01,1.84,s*.98)
+        }
+        block(0x7c222e,2.41,.21,1.19,0,1.94,2.16)
+        block(snow,2.5,.14,1.24,0,2.09,2.16)
+      }
+    }
+    if(style!=='tower'){
+      block(0x643b31,.48,1.85,.52,1.43,eave+.92,-.64)
+      block(snow,.62,.19,.64,1.43,eave+1.86,-.64)
     }
   }
   const interior=new T.MeshBasicMaterial({vertexColors:true,fog:false})
