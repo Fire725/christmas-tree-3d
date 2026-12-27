@@ -128,7 +128,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 #handHud small{color:#daeaff;font-size:12px;line-height:1.65}
 #handStop{height:31px;font-size:12px}
 #pointer{position:fixed;z-index:2;width:33px;height:33px;border-radius:50%;border:1.5px solid #e8fcff;box-shadow:0 0 14px #7efaff,inset 0 0 9px #89caff;pointer-events:none;transform:translate(-50%,-50%)}
-#handFocus{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-50%);border:1.5px solid #ffeb9b;box-shadow:0 0 15px #ffce4fbf,inset 0 0 7px #ffd06480;border-radius:10px;transition:all .10s ease-out}
+#handFocus{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-50%);border:1.5px solid #ffeb9b;box-shadow:0 0 15px #ffce4fbf,inset 0 0 7px #ffd06480;border-radius:10px;transition:box-shadow .12s ease-out}
 #viewer:not([hidden])~#handFocus,#viewer:not([hidden])~#pointer{display:none}
 #pointer:before{content:'';position:absolute;inset:13px;background:white;border-radius:50%}
 #viewer:not([hidden])~#handHud{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
@@ -223,5 +223,5 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 window.setTimeout(()=>{if(document.getElementById('cover'))document.getElementById('status').textContent='加载较慢，轻点重试或用浏览器打开'},18000)
 document.getElementById('status').onclick=()=>location.reload()
 </script>
-<script type="module" src="scene.js?v=7"></script>
+<script type="module" src="scene.js?v=8"></script>
 </html>

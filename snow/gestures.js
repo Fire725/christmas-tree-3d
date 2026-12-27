@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const paths=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]
 const label={open:'张手 · 散开',fist:'握拳 · 聚合',pinch:'捏合 · 看照片',none:'请保持手势'}
 
-export function gestures(onPose,prepare,aim){
+export function gestures(onPose,prepare,findTarget){
   const panel=$('handPanel'),toggle=$('handToggle'),hud=$('handHud')
   const focus=$('handFocus'),pointer=$('pointer'),state=$('handState'),error=$('handError')
   const ctx=$('skeleton').getContext('2d')
@@ -72,7 +72,7 @@ export function gestures(onPose,prepare,aim){
     pointer.style.left=s.point.x*100+'%'
     pointer.style.top=s.point.y*100+'%'
     pointer.hidden=pose==='fist'||!$('viewer').hidden
-    const target=pointer.hidden?null:aim(s.point.x*innerWidth,s.point.y*innerHeight)
+    const target=pointer.hidden?null:findTarget(s.point.x*innerWidth,s.point.y*innerHeight)
     focus.hidden=!target
     if(target){
       focus.style.left=target.x+'px'

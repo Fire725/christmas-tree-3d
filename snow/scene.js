@@ -4,7 +4,7 @@ import {hangCards} from './album.js?v=7'
 import {makeSurprise} from './surprise.js?v=7'
 import {aurora} from './aurora.js?v=7'
 import {stardust} from './stardust.js?v=7'
-import {gestures} from './gestures.js?v=7'
+import {gestures} from './gestures.js?v=8'
 import {heavens} from './heavens.js?v=7'
 import {flight} from './sleigh.js'
 
